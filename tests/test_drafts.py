@@ -2427,6 +2427,39 @@ async def test_validate_invoice_draft_accepts_confirmed_foreign_currency_exchang
     assert result.computed_preview.currency == "EUR"
 
 
+async def test_validate_invoice_draft_requires_confirmed_exchange_rate_basis(
+    tmp_path: Path,
+) -> None:
+    store = storage(tmp_path)
+    started = await ksef_start_invoice_draft(input=DraftStartInput(), storage=store)
+    patch_data = complete_standard_patch().model_dump(mode="json")
+    patch_data["currency"] = "EUR"
+    patch_data["exchange_rate"] = {
+        "rate": "4.25",
+        "source": "NBP",
+        "table_no": "123/A/NBP/2026",
+        "effective_date": "2026-06-05",
+    }
+    await ksef_update_invoice_draft(
+        input=DraftUpdateInput(
+            draft_id=started.draft_id,
+            patch=InvoiceDraftPatch.model_validate(patch_data),
+        ),
+        storage=store,
+    )
+
+    result = await ksef_validate_invoice_draft(
+        input=DraftValidateInput(draft_id=started.draft_id),
+        storage=store,
+    )
+
+    assert result.ready_for_prepare is False
+    assert "exchange_rate.confirmed_basis" in result.missing_fields
+    assert "exchange_rate.rate" not in result.missing_fields
+    assert "exchange_rate.source" not in result.missing_fields
+    assert "exchange_rate.effective_date" not in result.missing_fields
+
+
 async def test_validate_invoice_draft_accepts_foreign_currency_line_exchange_rate(
     tmp_path: Path,
 ) -> None:

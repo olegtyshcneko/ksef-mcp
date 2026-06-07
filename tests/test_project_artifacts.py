@@ -323,11 +323,21 @@ def test_readiness_audit_documents_personal_flow_and_remaining_manual_gates() ->
     assert "ksef://first-use-checklist" in changelog
     assert "first-use-setup" in changelog
     assert "ksef-mcp-remote-preflight" in changelog
+    assert "Live KSeF TEST readiness, guarded TEST submit" in readme
+    assert "Verified the live KSeF TEST readiness" in changelog
+    assert "[x] Run optional live TEST readiness smoke with real credentials." in todo
+    assert "[x] Optional live TEST invoice send smoke with real credentials." in todo
     assert "MCP first-use checklist resource and setup prompt" in text
     assert "docs/LOCAL_KNOWLEDGE.md" in text
     assert "Bounded MCP form elicitation" in text
+    assert "Verified Live Gates" in text
+    assert "Live TEST readiness smoke with real credentials: passed." in text
+    assert "Live TEST invoice readback by KSeF reference: passed." in text
+    assert "Live TEST UPO download by session plus KSeF reference: passed." in text
     assert "docs/LOCAL_KNOWLEDGE.md" in plan
     assert "Bounded MCP form elicitation" in plan
+    assert "Live KSeF TEST readiness passed on 2026-06-08" in plan
+    assert "The resulting TEST invoice was fetched back" in plan
     assert "first-use checklist" in plan
     assert "first-use setup" in plan
     for command in {
@@ -345,12 +355,16 @@ def test_readiness_audit_documents_personal_flow_and_remaining_manual_gates() ->
         assert command in text
     for manual_gate in {
         "Manually connect the stdio server in Claude Desktop",
-        "Run optional live TEST readiness smoke with real credentials",
-        "Optional live TEST invoice send smoke with real credentials",
         "Run live HTTP OAuth smoke with a real hosted URL and OAuth provider",
         "Evaluate future FA(3) schema-backed branches",
     }:
         assert manual_gate in text
+    remaining_section = text.split("## Remaining Manual Or External Gates", 1)[1].split(
+        "Use `docs/MANUAL_SMOKE_RUNBOOK.md`",
+        1,
+    )[0]
+    assert "Run optional live TEST readiness smoke with real credentials" not in remaining_section
+    assert "Optional live TEST invoice send smoke with real credentials" not in remaining_section
     assert "Current local implementation status" in text
     assert "Do not mark the whole goal complete" in text
 

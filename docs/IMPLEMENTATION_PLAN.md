@@ -316,6 +316,8 @@ Current implementation status:
   calls the same harmless `ksef_test_connection_check` path used by MCP tools, persists TEST
   readiness only on successful authentication, and emits JSON next steps for real-NIP TEST
   acknowledgment and credential/config failures.
+- Live KSeF TEST readiness passed on 2026-06-08 with real TEST credentials and persisted
+  `test_ready=true`.
 - MCP resources and prompts are registered for the FA(3) schema, glossary, field checklist,
   capabilities, sanitized seller profile, knowledge-source catalog, first-use checklist,
   issue-invoice workflow, first-use setup, monthly review, VAT explanation, and source extraction.
@@ -335,7 +337,9 @@ Current implementation status:
 - Future FA(3) expansion should start from a concrete schema-backed user flow and add the same three
   layers: draft validation, deterministic builder output, and XSD-valid tests.
 - Guarded live KSeF TEST invoice submission is available through `ksef-mcp-test-submit-smoke`;
-  executing it remains a manual smoke requiring real TEST credentials and explicit confirmation.
+  the guarded smoke passed on 2026-06-08 with real TEST credentials and explicit confirmation.
+  The resulting TEST invoice was fetched back with `ksef_get_invoice`, and the matching UPO was
+  fetched with `ksef_download_upo`.
 
 Acceptance:
 
@@ -374,6 +378,4 @@ Remaining:
 
 - Live Streamable HTTP/OAuth smoke with a real hosted URL and OAuth provider.
 - Manual Claude Desktop stdio smoke.
-- Optional live TEST readiness smoke with real credentials.
-- Optional live TEST invoice send smoke with real credentials.
 - Future FA(3) expansion only when a concrete schema-backed user flow requires it.

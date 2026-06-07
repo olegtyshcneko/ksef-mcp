@@ -6,7 +6,12 @@ import respx
 from httpx import Response
 
 from ksef_mcp.config import Settings
-from ksef_mcp.tools.exchange import LookupExchangeRateInput, ksef_lookup_exchange_rate
+from ksef_mcp.tools.exchange import (
+    ExchangeRateBasisInput,
+    LookupExchangeRateInput,
+    ksef_advise_exchange_rate_basis,
+    ksef_lookup_exchange_rate,
+)
 
 
 def make_settings(tmp_path: Path, **overrides: object) -> Settings:
@@ -149,3 +154,116 @@ async def test_lookup_exchange_rate_reports_nbp_http_errors(tmp_path: Path) -> N
     assert result.ok is False
     assert result.error_code == "nbp_lookup_failed"
     assert "500" in (result.message or "")
+
+
+@pytest.mark.asyncio
+async def test_advise_exchange_rate_basis_uses_prior_table_not_same_day(
+    tmp_path: Path,
+) -> None:
+    with respx.mock(assert_all_called=False) as router:
+        same_day = router.get(
+            "https://api.nbp.pl/api/exchangerates/rates/A/EUR/2026-06-05/"
+        ).mock(
+            return_value=Response(
+                200,
+                json={
+                    "table": "A",
+                    "currency": "euro",
+                    "code": "EUR",
+                    "rates": [
+                        {
+                            "no": "108/A/NBP/2026",
+                            "effectiveDate": "2026-06-05",
+                            "mid": 9.9999,
+                        }
+                    ],
+                },
+            )
+        )
+        prior_day = router.get(
+            "https://api.nbp.pl/api/exchangerates/rates/A/EUR/2026-06-04/"
+        ).mock(
+            return_value=Response(
+                200,
+                json={
+                    "table": "A",
+                    "currency": "euro",
+                    "code": "EUR",
+                    "rates": [
+                        {
+                            "no": "107/A/NBP/2026",
+                            "effectiveDate": "2026-06-04",
+                            "mid": 4.2534,
+                        }
+                    ],
+                },
+            )
+        )
+
+        result = await ksef_advise_exchange_rate_basis(
+            input=ExchangeRateBasisInput(
+                currency="EUR",
+                basis_date=date(2026, 6, 5),
+                basis_type="tax_obligation_date",
+            ),
+            settings=make_settings(tmp_path),
+        )
+
+    assert result.ok is True
+    assert result.target_date == date(2026, 6, 4)
+    assert result.rate == "4.2534"
+    assert result.table_no == "107/A/NBP/2026"
+    assert result.effective_date == date(2026, 6, 4)
+    assert result.source == "NBP"
+    assert result.confirmed_basis is not None
+    assert "tax obligation date 2026-06-05" in result.confirmed_basis
+    assert prior_day.called
+    assert not same_day.called
+
+
+@respx.mock
+@pytest.mark.asyncio
+async def test_advise_exchange_rate_basis_falls_back_when_prior_business_day_has_no_table(
+    tmp_path: Path,
+) -> None:
+    exact = respx.get(
+        "https://api.nbp.pl/api/exchangerates/rates/A/USD/2026-05-01/"
+    ).mock(return_value=Response(404, text="404 NotFound"))
+    range_lookup = respx.get(
+        "https://api.nbp.pl/api/exchangerates/rates/A/USD/2026-04-24/2026-05-01/"
+    ).mock(
+        return_value=Response(
+            200,
+            json={
+                "table": "A",
+                "currency": "dolar amerykanski",
+                "code": "USD",
+                "rates": [
+                    {
+                        "no": "084/A/NBP/2026",
+                        "effectiveDate": "2026-04-30",
+                        "mid": 3.7142,
+                    }
+                ],
+            },
+        )
+    )
+
+    result = await ksef_advise_exchange_rate_basis(
+        input=ExchangeRateBasisInput(
+            currency="USD",
+            basis_date=date(2026, 5, 4),
+            basis_type="invoice_issue_before_tax_obligation",
+        ),
+        settings=make_settings(tmp_path),
+    )
+
+    assert result.ok is True
+    assert result.target_date == date(2026, 5, 1)
+    assert result.effective_date == date(2026, 4, 30)
+    assert result.rate == "3.7142"
+    assert result.confirmed_basis is not None
+    assert "invoice issue before tax obligation 2026-05-04" in result.confirmed_basis
+    assert any("latest NBP average-rate table" in warning for warning in result.warnings)
+    assert exact.called
+    assert range_lookup.called

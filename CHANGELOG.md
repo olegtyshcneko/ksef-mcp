@@ -4,6 +4,8 @@
 
 - Fixed the KSeF TEST readiness probe to use the current API minimum `pageSize` of 10 for session
   queries.
+- Verified the live KSeF TEST readiness, guarded TEST submit, invoice readback, and UPO readback
+  path with real TEST credentials.
 
 ## 0.0.1 - 2026-06-07
 

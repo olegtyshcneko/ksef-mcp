@@ -486,7 +486,13 @@ Given a Polish identifier or EU VAT ID, fetch candidate counterparty data from c
 Fetch official NBP exchange-rate data for a currency/date, including the table number/date.
 - Input: `{ currency: str, target_date: date, table: "A" | "B" | "C" = "A" }`.
 - Output: `{ currency, rate, table_no, effective_date, source_url }`.
-- Notes: this provides data, not the legal choice of which date basis applies. The draft must record the confirmed exchange-rate basis.
+- Notes: this provides raw NBP table data, not the legal choice of which date basis applies. The draft must record the confirmed exchange-rate basis.
+
+**`ksef_advise_exchange_rate_basis`** — *read/advisory*
+Suggest the NBP average-rate table evidence for a non-PLN VAT basis date without mutating the draft.
+- Input: `{ currency: str, basis_date: date, basis_type: "sale_date" | "tax_obligation_date" | "invoice_issue_before_tax_obligation", table: "A" | "B" = "A" }`.
+- Output: `{ currency, basis_date, basis_type, target_date, rate, table_no, effective_date, source, source_url, confirmed_basis }`.
+- Notes: sale date and tax-obligation date use the last business day before the VAT basis date under VAT Act art. 31a ust. 1; an invoice issued before tax obligation uses the last business day before invoice issue under art. 31a ust. 2. The returned `confirmed_basis` is advisory text for explicit user/accountant confirmation, not an automatic draft confirmation.
 
 **`ksef_add_source_document`** — *local mutation; advisory source only*
 Store a user-provided source document in the local SQLite knowledge store and index it with FTS plus optional vectors.

@@ -95,6 +95,8 @@ async def test_server_registers_expected_tools_with_safety_annotations(tmp_path:
     assert tools["ksef_test_connection_check"].annotations.readOnlyHint is True
     assert tools["ksef_get_capabilities"].annotations is not None
     assert tools["ksef_get_capabilities"].annotations.readOnlyHint is True
+    assert tools["ksef_advise_exchange_rate_basis"].annotations is not None
+    assert tools["ksef_advise_exchange_rate_basis"].annotations.readOnlyHint is True
     assert tools["ksef_advise_vat_treatment"].annotations is not None
     assert tools["ksef_advise_vat_treatment"].annotations.readOnlyHint is True
     assert tools["ksef_check_attachment_permission"].annotations is not None
@@ -111,6 +113,10 @@ async def test_server_registers_expected_tools_with_safety_annotations(tmp_path:
     assert "ksef_prepare_invoice" in tools["ksef_submit_invoice"].description
     assert tools["ksef_start_invoice_draft"].inputSchema is not None
     assert "source_document_ids" in tools["ksef_start_invoice_draft"].inputSchema[
+        "properties"
+    ]
+    assert tools["ksef_advise_exchange_rate_basis"].inputSchema is not None
+    assert "basis_type" in tools["ksef_advise_exchange_rate_basis"].inputSchema[
         "properties"
     ]
 
@@ -471,6 +477,12 @@ async def test_server_registers_guided_prompts(tmp_path: Path) -> None:
 
     assert "ksef_start_invoice_draft" in text
     assert "ksef_get_capabilities" in text
+    assert "ksef_advise_exchange_rate_basis" in text
+    assert "basis_type=invoice_issue_before_tax_obligation" in text
+    assert "tax_obligation_date" in text
+    assert "sale_date" in text
+    assert "explicit" in text
+    assert "user/accountant confirmation" in text
     assert "ksef_prepare_invoice" in text
     assert "confirmation_token" in text
 

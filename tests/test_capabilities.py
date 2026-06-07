@@ -47,6 +47,11 @@ async def test_ksef_get_capabilities_marks_advisory_sources_as_unconfirmed() -> 
         "counterparty_lookup",
         "source_document_extraction",
     } <= advisory_keys
+    exchange_advisory = next(
+        case for case in result.advisory_capabilities if case.key == "exchange_rate_lookup"
+    )
+    assert "ksef_advise_exchange_rate_basis" in exchange_advisory.related_tools
+    assert any("tax-obligation date" in fact for fact in exchange_advisory.required_facts)
     vat_advisory = next(
         case for case in result.advisory_capabilities if case.key == "vat_treatment_advisory"
     )

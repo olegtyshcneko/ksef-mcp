@@ -27,7 +27,12 @@ from ksef_mcp.tools.drafts import (
     ksef_update_invoice_draft,
     ksef_validate_invoice_draft,
 )
-from ksef_mcp.tools.exchange import LookupExchangeRateInput, ksef_lookup_exchange_rate
+from ksef_mcp.tools.exchange import (
+    ExchangeRateBasisInput,
+    LookupExchangeRateInput,
+    ksef_advise_exchange_rate_basis,
+    ksef_lookup_exchange_rate,
+)
 from ksef_mcp.tools.reads import (
     KsefDownloadUpoInput,
     KsefGetInvoiceInput,
@@ -71,6 +76,7 @@ EXPECTED_TOOL_NAMES = {
     "ksef_validate_fa3_xml",
     "ksef_lookup_counterparty",
     "ksef_lookup_exchange_rate",
+    "ksef_advise_exchange_rate_basis",
     "ksef_advise_vat_treatment",
     "ksef_add_source_document",
     "ksef_search_source_documents",
@@ -451,6 +457,31 @@ def create_mcp(
                 {
                     "currency": currency,
                     "target_date": target_date,
+                    "table": table,
+                }
+            ),
+            settings=settings,
+        )
+        return result.model_dump()
+
+    @mcp.tool(
+        name="ksef_advise_exchange_rate_basis",
+        annotations=READ_EXTERNAL,
+        structured_output=True,
+    )
+    async def advise_exchange_rate_basis(
+        currency: str,
+        basis_date: str,
+        basis_type: str,
+        table: str = "A",
+    ) -> dict[str, Any]:
+        """Suggest the advisory NBP average rate for a VAT exchange-rate basis date."""
+        result = await ksef_advise_exchange_rate_basis(
+            input=ExchangeRateBasisInput.model_validate(
+                {
+                    "currency": currency,
+                    "basis_date": basis_date,
+                    "basis_type": basis_type,
                     "table": table,
                 }
             ),
@@ -1299,10 +1330,16 @@ def _issue_invoice_prompt(*, seller_hint: str, buyer_hint: str) -> str:
 3. Gather seller, buyer, line, payment, VAT, currency, and source facts.
 4. Use ksef_lookup_counterparty, ksef_lookup_exchange_rate, and source-document tools only as
    advisory inputs; attach provenance where useful.
-5. Create or update a draft with ksef_start_invoice_draft and ksef_update_invoice_draft.
-6. Run ksef_validate_invoice_draft and ask the user for every missing or unconfirmed field.
-7. Call ksef_prepare_invoice only when ready; show the preview and confirmation_token.
-8. Call ksef_submit_invoice only after explicit user approval.
+5. For every non-PLN draft, call ksef_advise_exchange_rate_basis before setting exchange_rate.
+   Use basis_type=invoice_issue_before_tax_obligation only when the invoice is issued before
+   the VAT obligation date; otherwise use tax_obligation_date, or sale_date only when the sale
+   date is confirmed to be the VAT obligation date under the general rule. Copy the returned
+   rate, table_no, effective_date, source, and confirmed_basis into the draft only after explicit
+   user/accountant confirmation.
+6. Create or update a draft with ksef_start_invoice_draft and ksef_update_invoice_draft.
+7. Run ksef_validate_invoice_draft and ask the user for every missing or unconfirmed field.
+8. Call ksef_prepare_invoice only when ready; show the preview and confirmation_token.
+9. Call ksef_submit_invoice only after explicit user approval.
 
 Seller hint: {seller_hint or "none"}
 Buyer hint: {buyer_hint or "none"}

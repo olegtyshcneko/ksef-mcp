@@ -64,6 +64,7 @@ async def ksef_get_capabilities() -> KsefCapabilitiesOutput:
             "ksef_validate_fa3_xml",
             "ksef_lookup_counterparty",
             "ksef_lookup_exchange_rate",
+            "ksef_advise_exchange_rate_basis",
             "ksef_advise_vat_treatment",
             "ksef_search_source_documents",
             "ksef_extract_invoice_source",
@@ -280,10 +281,21 @@ async def ksef_get_capabilities() -> KsefCapabilitiesOutput:
                 status="advisory",
                 title="NBP exchange-rate lookup",
                 summary=(
-                    "Official NBP rates can be fetched, but the legal conversion basis/date "
-                    "must be confirmed before non-PLN draft use."
+                    "Official NBP rates can be fetched for raw table dates. A separate "
+                    "basis helper can suggest the VAT art. 31a prior-table date for "
+                    "sale date, tax-obligation date, or pre-obligation invoice issue date, "
+                    "but the selected basis must still be confirmed before non-PLN draft use."
                 ),
-                related_tools=["ksef_lookup_exchange_rate"],
+                related_tools=[
+                    "ksef_lookup_exchange_rate",
+                    "ksef_advise_exchange_rate_basis",
+                ],
+                required_facts=[
+                    "currency",
+                    "basis date",
+                    "whether the date is sale date, tax-obligation date, or invoice issue "
+                    "before tax obligation",
+                ],
             ),
             CapabilityEntry(
                 key="counterparty_lookup",

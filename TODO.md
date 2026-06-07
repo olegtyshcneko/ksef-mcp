@@ -36,7 +36,7 @@
 - [x] Implement harmless authenticated TEST readiness query in code.
 - [x] Add executable pre-invoice TEST readiness smoke command.
 - [x] Add guarded executable TEST submit smoke command for optional live credential runs.
-- [ ] Run optional live TEST readiness smoke with real credentials.
+- [x] Run optional live TEST readiness smoke with real credentials.
 - [x] Implement read tools: session status, list invoices, get invoice.
 - [x] Support KSeF invoice metadata roles for sales, purchase, third subject, and authorized subject.
 - [x] Implement UPO read tool.
@@ -153,7 +153,7 @@
       `advance_order_line_currency_exchange_rate`, `rowless_summary_non_correction`, and
       `arbitrary_binary_attachments` are intentional schema/business-rule boundaries, not local
       builder backlog.
-- [ ] Optional live TEST invoice send smoke with real credentials.
+- [x] Optional live TEST invoice send smoke with real credentials.
 - [x] Add EU VIES counterparty validation.
 - [x] Add optional KRS enrichment.
 - [x] Add optional GUS REGON enrichment.

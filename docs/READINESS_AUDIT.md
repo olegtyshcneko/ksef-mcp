@@ -30,6 +30,12 @@ The local KSeF MCP implementation has the main single-tenant workflow in place:
 - Local manual smoke evidence checker for obvious unredacted secrets, raw XML, and NIP values.
 - No-network remote HTTP/OAuth preflight that validates TEST-first remote settings before a hosted
   live OAuth smoke without starting the server or touching KSeF.
+- Live KSeF TEST readiness verified on 2026-06-08 with real TEST credentials; the readiness smoke
+  authenticated and persisted `test_ready=true`.
+- Guarded live KSeF TEST invoice send verified on 2026-06-08 with real TEST credentials. The
+  submission ledger recorded `status=Sukces`, `ksef_get_invoice(include_xml=true)` fetched an
+  FA(3) `Faktura` from TEST, and `ksef_download_upo` fetched the matching UPO. Raw XML and
+  reference values were not copied into this audit.
 
 The current local command sequence for a personal first-use preflight is:
 
@@ -98,13 +104,18 @@ UV_CACHE_DIR=/tmp/uv-cache uv build
 
 `uv build` creates `dist/`; remove generated build artifacts before closing a local work session.
 
+## Verified Live Gates
+
+- Live TEST readiness smoke with real credentials: passed.
+- Optional live TEST invoice send smoke with real credentials: passed.
+- Live TEST invoice readback by KSeF reference: passed.
+- Live TEST UPO download by session plus KSeF reference: passed.
+
 ## Remaining Manual Or External Gates
 
 These items remain unchecked in `TODO.md` because they require user-controlled external state:
 
 - Manually connect the stdio server in Claude Desktop.
-- Run optional live TEST readiness smoke with real credentials.
-- Optional live TEST invoice send smoke with real credentials.
 - Run live HTTP OAuth smoke with a real hosted URL and OAuth provider.
 - Evaluate future FA(3) schema-backed branches only as concrete user flows arise.
 
@@ -121,8 +132,11 @@ schema validation, write gates, idempotency, documentation presence, and packagi
 prove that:
 
 - Claude Desktop has loaded the local stdio server on this machine.
-- The user's live TEST token or certificate works against KSeF at the time of use.
 - A hosted HTTP deployment is reachable through the intended OAuth provider.
 - Future rare FA(3) branches are needed for a concrete business flow.
+
+Live TEST credentials were proven during the 2026-06-08 smoke, but that evidence is time-bound:
+future credential expiry, KSeF TEST availability, or API changes still require rerunning the live
+smoke before relying on a new session.
 
 Those facts must be checked against the real target environment.

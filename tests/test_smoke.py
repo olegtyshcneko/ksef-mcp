@@ -1159,11 +1159,26 @@ async def test_run_test_submit_smoke_refuses_real_nip_without_ack_before_draft(
 async def test_run_test_submit_smoke_refuses_missing_readiness_before_draft(
     tmp_path: Path,
 ) -> None:
+    profile = tmp_path / "seller_profile.yaml"
+    profile.write_text(
+        "\n".join(
+            [
+                "seller:",
+                "  name: Profile Seller Sp. z o.o.",
+                "  nip: 5260250274",
+                "  country_code: PL",
+                "  address_line_1: ul. Profilowa 1",
+                "  address_line_2: 00-001 Warszawa",
+            ]
+        ),
+        encoding="utf-8",
+    )
     settings = Settings(
         ksef_nip="5260250274",
         ksef_test_nip="5250008198",
         ksef_token="test-token",
         ksef_ledger_db_path=tmp_path / "state.sqlite3",
+        seller_profile_path=profile,
     )
     storage = Storage(settings.ksef_ledger_db_path)
     gateway = FakeSubmitSmokeGateway()

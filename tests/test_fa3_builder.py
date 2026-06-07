@@ -2633,6 +2633,22 @@ async def test_build_fa3_xml_from_ready_foreign_currency_draft_is_xsd_valid() ->
     assert validation.valid is True
 
 
+async def test_build_fa3_xml_emits_selected_exchange_rate_as_kurs_waluty_z() -> None:
+    draft = ready_eur_draft()
+    assert draft.exchange_rate is not None
+    draft.exchange_rate.rate = Decimal("4.2719")
+    draft.exchange_rate.confirmed_basis = (
+        "Confirmed NBP table from the prior business day before tax obligation."
+    )
+
+    xml = build_fa3_xml(draft)
+
+    assert "<KursWalutyZ>4.2719</KursWalutyZ>" in xml
+
+    validation = await ksef_validate_fa3_xml(xml)
+    assert validation.valid is True
+
+
 async def test_build_fa3_xml_emits_row_currency_exchange_rate() -> None:
     xml = build_fa3_xml(ready_eur_line_exchange_rate_draft())
 

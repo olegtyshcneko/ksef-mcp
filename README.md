@@ -31,14 +31,16 @@ KSeF gateway coverage, and remote HTTP/OAuth resource-server plumbing. Automated
 - MCP `ksef://first-use-checklist` resource and `first-use-setup` prompt for TEST-first personal
   setup inside connected clients.
 
-Manual Claude Desktop stdio, live KSeF TEST, and live HTTP OAuth smokes are still pending; use
+Manual Claude Desktop stdio and live HTTP OAuth smokes are still pending; use
 [docs/MANUAL_SMOKE_RUNBOOK.md](docs/MANUAL_SMOKE_RUNBOOK.md) for pass criteria.
+Live KSeF TEST readiness, guarded TEST submit, invoice download, and UPO download have been
+verified against the TEST environment.
 
 The `ksef2` TEST readiness gateway is implemented behind an injectable client factory and covered
 with mocked tests. Token auth and certificate/XAdES auth share the same gateway path; TEST
 certificate mode can use the SDK-generated test certificate when `KSEF_CERT_PATH` is not set, while
 configured DEMO/PROD certificate mode currently expects a PKCS#12 `.p12`/`.pfx` file. Live KSeF
-TEST smoke testing still requires real TEST credentials or an explicit test-certificate context.
+TEST smoke testing was verified with real TEST credentials on 2026-06-08.
 The `ksef-mcp-test-readiness-smoke` command runs the same harmless readiness path from a terminal
 and persists readiness only after successful TEST authentication. Missing required settings, such
 as `KSEF_NIP`, are reported as JSON with next steps rather than a traceback.
@@ -71,7 +73,8 @@ fields continue through the structured `missing_fields` response.
 `ksef_submit_invoice` now enforces the server-side write-safety state machine: valid unexpired
 confirmation token, production opt-in, durable payload-hash ledger idempotency, token consumption,
 and gateway-backed online session send/UPO retrieval. This path is covered with mocked SDK tests;
-live KSeF TEST invoice submission still requires real TEST credentials and a manual smoke.
+live KSeF TEST invoice submission has also been verified with the guarded smoke command, followed
+by TEST invoice and UPO readback through the read tools.
 
 Foreign-currency standard and final settlement invoices require a confirmed exchange-rate basis
 before prepare. When the currency is not PLN, the draft must include rate, source, effective date,
@@ -272,6 +275,11 @@ table number, effective date, source URL, and lookup mode. For non-publication d
 to the latest NBP table on or before the requested date within a bounded lookback window. The result
 is advisory and still requires explicit user confirmation before it can be used as a draft
 exchange-rate basis.
+`ksef_advise_exchange_rate_basis` keeps that raw lookup intact and adds an advisory VAT basis
+selection for non-PLN invoices: sale date or tax-obligation date use the prior business day under
+VAT Act art. 31a ust. 1, while invoices issued before the tax obligation use the prior business day
+before invoice issue under art. 31a ust. 2. The helper returns the suggested rate/table evidence and
+draft-ready `confirmed_basis` text, but it never mutates or auto-confirms a draft.
 
 `ksef_lookup_counterparty` is implemented for Polish domestic NIP and REGON lookups against the
 official MF VAT whitelist API. It returns candidate legal/VAT data, request provenance, and account
