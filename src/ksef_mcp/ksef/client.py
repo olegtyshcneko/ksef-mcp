@@ -381,7 +381,7 @@ class Ksef2Gateway:
                     message=auth_result.message,
                 )
             authenticated = auth_result
-            await authenticated.sessions.query(page_size=1)
+            await authenticated.sessions.query(page_size=10)
         except Exception as exc:
             return KsefTestConnectionResult(
                 ok=False,

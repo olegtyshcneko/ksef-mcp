@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Fixed the KSeF TEST readiness probe to use the current API minimum `pageSize` of 10 for session
+  queries.
+
 ## 0.0.1 - 2026-06-07
 
 - Started implementation scaffold from `docs/main_spec.md`.

@@ -265,7 +265,7 @@ async def test_ksef2_gateway_uses_test_environment_token_auth_and_harmless_query
             "nip": "9999999999",
         }
     ]
-    assert fake_client.authenticated.sessions.query_calls == [{"page_size": 1}]
+    assert fake_client.authenticated.sessions.query_calls == [{"page_size": 10}]
     assert fake_client.closed is True
 
 
@@ -293,7 +293,7 @@ async def test_ksef2_gateway_uses_test_certificate_auth_for_test_readiness(
     assert fake_client.authentication.with_test_certificate_calls == [
         {"nip": "9999999999", "verify_chain": False}
     ]
-    assert fake_client.authenticated.sessions.query_calls == [{"page_size": 1}]
+    assert fake_client.authenticated.sessions.query_calls == [{"page_size": 10}]
     assert fake_client.closed is True
 
 
