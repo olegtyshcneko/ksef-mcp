@@ -1,0 +1,14 @@
+# Copy to seller_profile.yaml and replace all placeholder values before first use.
+# This file is a template only; seller_profile.yaml is ignored because it contains personal data.
+seller:
+  name: "REPLACE_WITH_YOUR_LEGAL_SELLER_NAME"
+  nip: "REPLACE_WITH_YOUR_NIP"
+  country_code: PL
+  address_line_1: "REPLACE_WITH_REGISTERED_ADDRESS_LINE_1"
+  address_line_2: "REPLACE_WITH_POST_CODE_AND_CITY"
+  email: "REPLACE_WITH_BILLING_EMAIL"
+  phone: "REPLACE_WITH_BILLING_PHONE"
+payment:
+  method: transfer
+  bank_account: "REPLACE_WITH_BANK_ACCOUNT_NUMBER"
+  due_days: 14

@@ -1,0 +1,2 @@
+"""KSeF service boundary."""
+

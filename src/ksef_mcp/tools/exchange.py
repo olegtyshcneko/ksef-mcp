@@ -1,0 +1,236 @@
+from __future__ import annotations
+
+from datetime import date, timedelta
+from decimal import Decimal
+from typing import Any
+
+import httpx
+from pydantic import BaseModel, Field
+
+from ksef_mcp.config import Settings
+
+SUPPORTED_NBP_TABLES = {"A", "B", "C"}
+
+
+class LookupExchangeRateInput(BaseModel):
+    currency: str
+    target_date: date
+    table: str = "A"
+    max_lookback_days: int = Field(default=7, ge=1, le=93)
+
+
+class LookupExchangeRateOutput(BaseModel):
+    ok: bool
+    currency: str
+    target_date: date
+    table: str | None = None
+    rate: str | None = None
+    rate_kind: str | None = None
+    bid_rate: str | None = None
+    ask_rate: str | None = None
+    table_no: str | None = None
+    effective_date: date | None = None
+    source: str = "NBP"
+    source_url: str | None = None
+    lookup_mode: str | None = None
+    requires_user_confirmation: bool = True
+    warnings: list[str] = Field(default_factory=list)
+    error_code: str | None = None
+    message: str | None = None
+
+
+async def ksef_lookup_exchange_rate(
+    *,
+    input: LookupExchangeRateInput,
+    settings: Settings,
+) -> LookupExchangeRateOutput:
+    currency = input.currency.strip().upper()
+    table = input.table.strip().upper()
+
+    if currency == "PLN":
+        return LookupExchangeRateOutput(
+            ok=True,
+            currency="PLN",
+            target_date=input.target_date,
+            rate="1",
+            rate_kind="identity",
+            source="local",
+            lookup_mode="identity",
+            requires_user_confirmation=False,
+        )
+
+    if table not in SUPPORTED_NBP_TABLES:
+        return LookupExchangeRateOutput(
+            ok=False,
+            currency=currency,
+            target_date=input.target_date,
+            table=table,
+            error_code="unsupported_nbp_table",
+            message="NBP table must be one of A, B, or C.",
+        )
+
+    base_url = settings.nbp_api_base_url.rstrip("/")
+    exact_path = f"/exchangerates/rates/{table}/{currency}/{input.target_date.isoformat()}/"
+    start_date = input.target_date - timedelta(days=input.max_lookback_days)
+    fallback_path = (
+        f"/exchangerates/rates/{table}/{currency}/"
+        f"{start_date.isoformat()}/{input.target_date.isoformat()}/"
+    )
+
+    async with httpx.AsyncClient(base_url=base_url, timeout=10.0) as client:
+        exact_response = await client.get(exact_path, params={"format": "json"})
+        source_url = str(exact_response.request.url)
+        if exact_response.status_code == 200:
+            return _output_from_nbp_payload(
+                exact_response.json(),
+                currency=currency,
+                target_date=input.target_date,
+                source_url=source_url,
+                lookup_mode="exact_date",
+                warnings=[],
+            )
+        if exact_response.status_code != 404:
+            return _http_error_output(
+                response=exact_response,
+                currency=currency,
+                target_date=input.target_date,
+                table=table,
+            )
+
+        fallback_response = await client.get(fallback_path, params={"format": "json"})
+        fallback_source_url = str(fallback_response.request.url)
+        if fallback_response.status_code != 200:
+            return _http_error_output(
+                response=fallback_response,
+                currency=currency,
+                target_date=input.target_date,
+                table=table,
+            )
+        return _latest_on_or_before_output(
+            fallback_response.json(),
+            currency=currency,
+            target_date=input.target_date,
+            source_url=fallback_source_url,
+        )
+
+
+def _latest_on_or_before_output(
+    payload: dict[str, Any],
+    *,
+    currency: str,
+    target_date: date,
+    source_url: str,
+) -> LookupExchangeRateOutput:
+    rates = _rates(payload)
+    candidates: list[tuple[date, dict[str, Any]]] = []
+    for rate in rates:
+        effective_date = _effective_date(rate)
+        if effective_date is not None and effective_date <= target_date:
+            candidates.append((effective_date, rate))
+    if not candidates:
+        return LookupExchangeRateOutput(
+            ok=False,
+            currency=currency,
+            target_date=target_date,
+            table=_optional_str(payload.get("table")),
+            source_url=source_url,
+            error_code="nbp_rate_not_found",
+            message="NBP returned no rate on or before target_date within the configured lookback.",
+        )
+
+    selected = max(candidates, key=lambda item: item[0])[1]
+    return _output_from_nbp_payload(
+        {**payload, "rates": [selected]},
+        currency=currency,
+        target_date=target_date,
+        source_url=source_url,
+        lookup_mode="latest_on_or_before",
+        warnings=[
+            "NBP had no table for target_date; returned latest table on or before target_date."
+        ],
+    )
+
+
+def _output_from_nbp_payload(
+    payload: dict[str, Any],
+    *,
+    currency: str,
+    target_date: date,
+    source_url: str,
+    lookup_mode: str,
+    warnings: list[str],
+) -> LookupExchangeRateOutput:
+    rates = _rates(payload)
+    if not rates:
+        return LookupExchangeRateOutput(
+            ok=False,
+            currency=currency,
+            target_date=target_date,
+            table=_optional_str(payload.get("table")),
+            source_url=source_url,
+            error_code="nbp_rate_not_found",
+            message="NBP response did not include any rates.",
+        )
+
+    rate = rates[0]
+    table = _optional_str(payload.get("table"))
+    mid = _decimal_str(rate.get("mid"))
+    bid = _decimal_str(rate.get("bid"))
+    ask = _decimal_str(rate.get("ask"))
+    return LookupExchangeRateOutput(
+        ok=True,
+        currency=currency,
+        target_date=target_date,
+        table=table,
+        rate=mid,
+        rate_kind="mid" if mid is not None else "bid_ask",
+        bid_rate=bid,
+        ask_rate=ask,
+        table_no=_optional_str(rate.get("no")),
+        effective_date=_effective_date(rate),
+        source="NBP",
+        source_url=source_url,
+        lookup_mode=lookup_mode,
+        requires_user_confirmation=True,
+        warnings=warnings,
+    )
+
+
+def _http_error_output(
+    *,
+    response: httpx.Response,
+    currency: str,
+    target_date: date,
+    table: str,
+) -> LookupExchangeRateOutput:
+    return LookupExchangeRateOutput(
+        ok=False,
+        currency=currency,
+        target_date=target_date,
+        table=table,
+        source_url=str(response.request.url),
+        error_code="nbp_lookup_failed",
+        message=f"NBP lookup failed with HTTP {response.status_code}: {response.text}",
+    )
+
+
+def _rates(payload: dict[str, Any]) -> list[dict[str, Any]]:
+    rates = payload.get("rates")
+    return [rate for rate in rates if isinstance(rate, dict)] if isinstance(rates, list) else []
+
+
+def _effective_date(rate: dict[str, Any]) -> date | None:
+    value = rate.get("effectiveDate")
+    if not isinstance(value, str):
+        return None
+    return date.fromisoformat(value)
+
+
+def _decimal_str(value: object) -> str | None:
+    if value is None:
+        return None
+    return str(Decimal(str(value)))
+
+
+def _optional_str(value: object) -> str | None:
+    return str(value) if value is not None else None

@@ -1,0 +1,19 @@
+services:
+  ksef-mcp:
+    build:
+      context: .
+    image: ksef-mcp:local
+    env_file:
+      - .env
+    environment:
+      MCP_TRANSPORT: http
+      MCP_HTTP_HOST: 0.0.0.0
+      MCP_HTTP_PORT: 8080
+      KSEF_LEDGER_DB_PATH: /app/data/ksef_mcp.sqlite3
+      SELLER_PROFILE_PATH: /app/seller_profile.yaml
+    ports:
+      - "${MCP_HTTP_PORT:-8080}:8080"
+    volumes:
+      - ./data:/app/data
+      - ./seller_profile.yaml:/app/seller_profile.yaml:ro
+    restart: unless-stopped

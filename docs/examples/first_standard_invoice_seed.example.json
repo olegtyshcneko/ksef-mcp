@@ -1,0 +1,23 @@
+{
+  "invoice_type": "standard",
+  "invoice_number": "FV/1/2026",
+  "issue_date": "2026-06-07",
+  "sale_date": "2026-06-07",
+  "currency": "PLN",
+  "buyer": {
+    "name": "Example Buyer",
+    "identifier_type": "None",
+    "country_code": "PL",
+    "address_line_1": "ul. Przykladowa 2",
+    "address_line_2": "00-002 Warszawa"
+  },
+  "lines": [
+    {
+      "name": "Consulting service",
+      "unit": "hour",
+      "quantity": "2",
+      "unit_net_price": "100.00",
+      "vat_rate": "23"
+    }
+  ]
+}
