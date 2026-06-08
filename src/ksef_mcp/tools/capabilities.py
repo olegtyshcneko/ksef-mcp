@@ -75,6 +75,7 @@ async def ksef_get_capabilities() -> KsefCapabilitiesOutput:
             "ksef_start_invoice_draft",
             "ksef_update_invoice_draft",
             "ksef_prepare_invoice",
+            "ksef_render_invoice_pdf",
             "ksef_submit_invoice",
         ],
         supported_resources=[
@@ -154,10 +155,15 @@ async def ksef_get_capabilities() -> KsefCapabilitiesOutput:
                 title="Prepare and submit are separate",
                 summary=(
                     "ksef_prepare_invoice creates a short-lived confirmation token. "
-                    "ksef_submit_invoice is the only tool that sends to KSeF and consumes "
-                    "that token."
+                    "ksef_render_invoice_pdf can render that prepared XML locally without "
+                    "contacting KSeF. ksef_submit_invoice is the only tool that sends to "
+                    "KSeF and consumes that token."
                 ),
-                related_tools=["ksef_prepare_invoice", "ksef_submit_invoice"],
+                related_tools=[
+                    "ksef_prepare_invoice",
+                    "ksef_render_invoice_pdf",
+                    "ksef_submit_invoice",
+                ],
                 required_facts=["explicit user approval before submit"],
             ),
             CapabilityEntry(

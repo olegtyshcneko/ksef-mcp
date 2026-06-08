@@ -59,8 +59,10 @@ from ksef_mcp.tools.validate import fa3_schema_path, ksef_validate_fa3_xml, ksef
 from ksef_mcp.tools.vat import VatTreatmentAdvisoryInput, ksef_advise_vat_treatment
 from ksef_mcp.tools.writes import (
     PrepareInvoiceInput,
+    RenderInvoicePdfInput,
     SubmitInvoiceInput,
     ksef_prepare_invoice,
+    ksef_render_invoice_pdf,
     ksef_submit_invoice,
 )
 
@@ -86,6 +88,7 @@ EXPECTED_TOOL_NAMES = {
     "ksef_update_invoice_draft",
     "ksef_validate_invoice_draft",
     "ksef_prepare_invoice",
+    "ksef_render_invoice_pdf",
     "ksef_submit_invoice",
 }
 
@@ -698,6 +701,26 @@ def create_mcp(
             settings=settings,
             storage=storage,
             gateway=gateway,
+        )
+        return result.model_dump()
+
+    @mcp.tool(name="ksef_render_invoice_pdf", annotations=DRAFT_MUTATION, structured_output=True)
+    async def render_invoice_pdf(
+        confirmation_token: str,
+        output_path: str | None = None,
+        ksef_reference_number: str | None = None,
+        verification_url: str | None = None,
+    ) -> dict[str, Any]:
+        """Render a local KSeF-like PDF from prepared FA(3) XML without sending to KSeF."""
+        result = await ksef_render_invoice_pdf(
+            input=RenderInvoicePdfInput(
+                confirmation_token=confirmation_token,
+                output_path=output_path,
+                ksef_reference_number=ksef_reference_number,
+                verification_url=verification_url,
+            ),
+            settings=settings,
+            storage=storage,
         )
         return result.model_dump()
 

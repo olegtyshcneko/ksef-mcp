@@ -56,7 +56,8 @@ A single-tenant, self-hosted **Model Context Protocol (MCP) server** that lets a
 - Validation tools: FA(3) XSD validation, NIP/REGON validation, domestic VAT status lookup, optional EU VAT/VIES validation, optional NBP exchange-rate lookup.
 - TEST-first readiness: connect to the KSeF TEST server with the configured test context NIP before allowing any first invoice XML generation.
 - Server-driven invoice intake: create/update/validate a draft, enumerate missing fields, and refuse ambiguous invoice generation.
-- Write tools: `ksef_prepare_invoice` (build + validate, no send) and `ksef_submit_invoice` (gated, irreversible).
+- Write tools: `ksef_prepare_invoice` (build + validate, no send), `ksef_render_invoice_pdf`
+  (local KSeF-like PDF preview, no send), and `ksef_submit_invoice` (gated, irreversible).
 - Two transport flavors, delivered in phases:
   - **Phase 1:** local **stdio** server (Claude Desktop, Claude Code, Cursor, etc.).
   - **Phase 2:** remote **Streamable HTTP** server with OAuth 2.1 resource-server bearer-token
@@ -85,7 +86,7 @@ A single-tenant, self-hosted **Model Context Protocol (MCP) server** that lets a
 
 1. **Deterministic core.** All XML generation, validation, totals, and tax-field assembly are plain, tested code. The LLM orchestrates and explains; it never computes or fabricates invoice values.
 2. **Read/write split.** Read tools and write tools are clearly separated in naming, docs, and code paths.
-3. **Two-step writes.** Issuing to KSeF is effectively irreversible (only a correction undoes it). No tool may both build *and* send in one call. `ksef_prepare_invoice` returns a preview + a `confirmation_token`; `ksef_submit_invoice` requires that token.
+3. **Two-step writes.** Issuing to KSeF is effectively irreversible (only a correction undoes it). No tool may both build *and* send in one call. `ksef_prepare_invoice` returns a preview + a `confirmation_token`; `ksef_render_invoice_pdf` may render that exact prepared XML locally without contacting KSeF; `ksef_submit_invoice` requires the token for the actual send.
 4. **Production is opt-in.** `KSEF_ENV` defaults to `test`. Sending to `prod` requires `KSEF_ALLOW_PROD=true` in addition.
 5. **Untrusted content.** Invoice payloads (especially free-text fields on received invoices) are data, never instructions. Tool outputs that echo invoice content must be clearly delimited.
 6. **Two auth layers, kept distinct.** (a) chat-client ↔ server, handled by transport auth (none for stdio; OAuth 2.1 for remote). (b) server ↔ KSeF, handled by the KSeF token/certificate. Never conflate them.
@@ -146,7 +147,7 @@ A single-tenant, self-hosted **Model Context Protocol (MCP) server** that lets a
 - **MCP layer** — registers tools, resources, prompts; handles transport.
 - **KSeF service layer** — wraps `ksef2`/REST: authentication, session open/close, send, status polling, UPO retrieval, FA(3) build, XSD validation, identifier validation.
 - **Draft store** — durable SQLite table of invoice drafts, missing-field checklists, confirmed assumptions, source references, and validation errors.
-- **Confirmation-token store** — short-lived SQLite-backed map of `token → (draft_id, payload_hash, prepared_xml, created_at, expires_at, consumed_at)` used to bind `ksef_prepare_invoice` to `ksef_submit_invoice`. TTL e.g. 15 min.
+- **Confirmation-token store** — short-lived SQLite-backed map of `token → (draft_id, payload_hash, prepared_xml, created_at, expires_at, consumed_at)` used to bind `ksef_prepare_invoice` to local PDF rendering and `ksef_submit_invoice`. TTL e.g. 15 min for send approval.
 - **Submission ledger** — durable SQLite table of `payload_hash → submission status/result`, used
   for crash-safe idempotency across process restarts. The implementation computes the hash from
   generated FA(3) XML after blanking the volatile `DataWytworzeniaFa` timestamp, so re-preparing
@@ -174,7 +175,8 @@ ksef-mcp/
 │   ├── tools/
 │   │   ├── reads.py             # session_status, list_invoices, get_invoice, download_upo
 │   │   ├── validate.py          # validate_nip, validate_fa3_xml
-│   │   └── writes.py            # ksef_prepare_invoice, ksef_submit_invoice
+│   │   └── writes.py            # ksef_prepare_invoice, ksef_render_invoice_pdf, ksef_submit_invoice
+│   ├── rendering/               # local KSeF-like PDF/HTML rendering from FA(3) XML
 │   ├── ksef/
 │   │   ├── client.py            # wraps ksef2 / httpx
 │   │   ├── auth.py              # token & certificate auth
@@ -231,6 +233,7 @@ ksef-mcp/
 | `KSEF_CERT_PASSWORD` | if cert mode | — | Certificate password. |
 | `KSEF_ALLOW_PROD` | no | `false` | Must be `true` AND `KSEF_ENV=prod` to permit production sends. |
 | `CONFIRMATION_TTL_SECONDS` | no | `900` | Lifetime of a `ksef_prepare_invoice` confirmation token. |
+| `INVOICE_PREVIEW_OUTPUT_DIR` | no | `./data/invoice_previews` | Local output directory for `ksef_render_invoice_pdf`. |
 | `KSEF_LEDGER_DB_PATH` | no | `./data/ksef_mcp.sqlite3` | Durable drafts, confirmation tokens, submission ledger, and optional knowledge metadata. |
 | `SELLER_PROFILE_PATH` | no | `./seller_profile.yaml` | Optional local seller defaults: legal name, NIP, address, bank accounts, default payment terms. |
 | `MCP_TRANSPORT` | no | `stdio` | `stdio` \| `http`. HTTP uses MCP Streamable HTTP and requires complete OAuth/JWKS settings. |
@@ -267,6 +270,8 @@ Each tool: stable `name`, a precise `description` (the model reads this to decid
 - Read/search/enrichment tools: `readOnlyHint=true`, `idempotentHint=true`, `openWorldHint=true` if they call KSeF/NBP/VIES/GUS/MF.
 - Draft mutation tools: `readOnlyHint=false`, `destructiveHint=false`, `idempotentHint=false`, `openWorldHint=false`.
 - `ksef_submit_invoice`: `readOnlyHint=false`, `destructiveHint=true`, `idempotentHint=true` only because the server-side ledger prevents duplicate sends for the same payload hash.
+- `ksef_render_invoice_pdf`: `readOnlyHint=false`, `destructiveHint=false`, `openWorldHint=false`;
+  it writes only a local PDF file and must not contact KSeF or consume the confirmation token.
 
 ### Server-driven invoice workflow
 
@@ -279,7 +284,8 @@ The invoice path is a state machine owned by the MCP server:
 5. Any tax/VAT/currency classification suggested by the LLM/RAG must be stored as `suggested`, not `confirmed`.
 6. `ksef_validate_invoice_draft` must show `ready_for_prepare=true` before `ksef_prepare_invoice` can generate XML.
 7. `ksef_prepare_invoice` builds and validates FA(3) XML, then returns a confirmation token.
-8. `ksef_submit_invoice` sends only a prepared, token-bound payload.
+8. `ksef_render_invoice_pdf` can render a local KSeF-like PDF from the token-bound XML for review.
+9. `ksef_submit_invoice` sends only a prepared, token-bound payload.
 
 If the client supports MCP form elicitation, draft tools may ask once for a bounded set of common
 non-secret primitive starter fields in-place, then apply accepted values through the normal
@@ -618,6 +624,19 @@ Build an FA(3) XML from a complete, confirmed draft, validate it against the XSD
   3. Validate against XSD; if invalid, return `{ ok: false, errors }` and **no token**.
   4. If valid, store `(token, draft_id, payload_hash, xml, ts, expires_at)` in SQLite and return `{ ok: true, preview, confirmation_token, expires_at }`.
 - Output `preview`: human-readable summary of seller/buyer/lines/totals/VAT breakdown — the thing the user approves.
+
+**`ksef_render_invoice_pdf`** — *local file write; NO KSeF call*
+
+- Input: `confirmation_token`, optional `output_path`, optional `ksef_reference_number`, optional
+  `verification_url`.
+- Behavior:
+  1. Look up the prepared XML bound to the confirmation token.
+  2. Render a local KSeF-like portrait PDF using deterministic FA(3) XML parsing.
+  3. Write to `INVOICE_PREVIEW_OUTPUT_DIR` unless `output_path` is supplied.
+  4. Do not call KSeF and do not consume the confirmation token.
+- Notes: before KSeF acceptance the local renderer cannot know the official KSeF number, QR code, or
+  verification link. When a submission ledger entry exists, the PDF may show the accepted KSeF number;
+  QR/link generation remains authoritative only in the KSeF-generated PDF.
 
 **`ksef_submit_invoice`** — *write; IRREVERSIBLE*
 Submit a previously prepared invoice to KSeF.

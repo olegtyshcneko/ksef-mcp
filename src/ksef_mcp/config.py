@@ -51,6 +51,7 @@ class Settings(BaseSettings):
     ksef_allow_prod: bool = False
     confirmation_ttl_seconds: int = 900
     ksef_ledger_db_path: Path = Path("./data/ksef_mcp.sqlite3")
+    invoice_preview_output_dir: Path = Path("./data/invoice_previews")
     seller_profile_path: Path = Path("./seller_profile.yaml")
     mcp_transport: McpTransport = McpTransport.STDIO
     mcp_http_host: str = "0.0.0.0"

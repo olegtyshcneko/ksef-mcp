@@ -6,6 +6,8 @@
   queries.
 - Verified the live KSeF TEST readiness, guarded TEST submit, invoice readback, and UPO readback
   path with real TEST credentials.
+- Added a local KSeF-like PDF preview renderer and `ksef_render_invoice_pdf` tool that renders from
+  token-bound prepared FA(3) XML without contacting KSeF or consuming the confirmation token.
 
 ## 0.0.1 - 2026-06-07
 

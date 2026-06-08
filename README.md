@@ -76,6 +76,11 @@ and gateway-backed online session send/UPO retrieval. This path is covered with 
 live KSeF TEST invoice submission has also been verified with the guarded smoke command, followed
 by TEST invoice and UPO readback through the read tools.
 
+`ksef_render_invoice_pdf` renders a local KSeF-like PDF preview from the exact FA(3) XML bound to a
+`ksef_prepare_invoice` confirmation token. It does not call KSeF and does not consume the token.
+The preview uses a compact portrait layout modeled on KSeF PDFs; QR codes and verification links
+are placeholders unless the invoice has already been accepted and that data is available from KSeF.
+
 Foreign-currency standard and final settlement invoices require a confirmed exchange-rate basis
 before prepare. When the currency is not PLN, the draft must include rate, source, effective date,
 and confirmed basis; the FA(3) builder emits `KursWalutyZ` and PLN VAT summary amounts.

@@ -6,7 +6,7 @@ readme = "README.md"
 requires-python = ">=3.12,<3.14"
 dependencies = [
     "httpx>=0.28.1",
-    "ksef2==0.17.0",
+    "ksef2[pdf]==0.17.0",
     "lxml>=5,<7",
     "mcp==1.27.2",
     "pydantic>=2.12.5,<3",

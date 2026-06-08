@@ -103,6 +103,9 @@ async def test_server_registers_expected_tools_with_safety_annotations(tmp_path:
     assert tools["ksef_check_attachment_permission"].annotations.readOnlyHint is True
     assert tools["ksef_prepare_invoice"].annotations is not None
     assert tools["ksef_prepare_invoice"].annotations.destructiveHint is False
+    assert tools["ksef_render_invoice_pdf"].annotations is not None
+    assert tools["ksef_render_invoice_pdf"].annotations.destructiveHint is False
+    assert tools["ksef_render_invoice_pdf"].annotations.openWorldHint is False
     assert tools["ksef_submit_invoice"].annotations is not None
     assert tools["ksef_submit_invoice"].annotations.destructiveHint is True
     assert tools["ksef_submit_invoice"].description is not None

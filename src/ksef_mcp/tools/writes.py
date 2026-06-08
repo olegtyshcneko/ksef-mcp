@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import secrets
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from xml.etree import ElementTree as ET
 
 from pydantic import BaseModel
@@ -12,6 +13,7 @@ from ksef_mcp.draft.completeness import validate_draft
 from ksef_mcp.draft.models import BlockingError, InvoicePreview
 from ksef_mcp.ksef.client import Ksef2Gateway, KsefGateway
 from ksef_mcp.ksef.fa3_builder import build_fa3_xml
+from ksef_mcp.rendering import render_ksef_like_invoice_pdf
 from ksef_mcp.storage import Storage
 from ksef_mcp.tools.readiness import check_readiness_context
 from ksef_mcp.tools.validate import ksef_validate_fa3_xml
@@ -35,6 +37,27 @@ class PrepareInvoiceOutput(BaseModel):
 
 class SubmitInvoiceInput(BaseModel):
     confirmation_token: str
+
+
+class RenderInvoicePdfInput(BaseModel):
+    confirmation_token: str
+    output_path: str | None = None
+    ksef_reference_number: str | None = None
+    verification_url: str | None = None
+
+
+class RenderInvoicePdfOutput(BaseModel):
+    ok: bool
+    error_code: str | None = None
+    message: str | None = None
+    pdf_path: str | None = None
+    pdf_content_length: int | None = None
+    payload_hash: str | None = None
+    ksef_reference_number: str | None = None
+    stylesheet: str | None = None
+    ksef_touched: bool = False
+    confirmation_token_consumed: bool = False
+    confirmation_token_expired: bool = False
 
 
 class SubmitInvoiceOutput(BaseModel):
@@ -199,6 +222,77 @@ async def ksef_prepare_invoice(
     )
 
 
+async def ksef_render_invoice_pdf(
+    *,
+    input: RenderInvoicePdfInput,
+    settings: Settings,
+    storage: Storage,
+) -> RenderInvoicePdfOutput:
+    token_record = storage.get_confirmation_token(input.confirmation_token)
+    if token_record is None:
+        return RenderInvoicePdfOutput(
+            ok=False,
+            error_code="confirmation_token_not_found",
+            message="Confirmation token was not found. Re-run ksef_prepare_invoice.",
+        )
+
+    now = datetime.now(UTC)
+    ledger = storage.get_submission_ledger(token_record.payload_hash)
+    ledger_ksef_reference = (
+        _string_value(ledger.result.get("ksef_reference_number")) if ledger else None
+    )
+    ksef_reference_number = input.ksef_reference_number or ledger_ksef_reference
+
+    try:
+        rendered = render_ksef_like_invoice_pdf(
+            token_record.prepared_xml,
+            ksef_reference_number=ksef_reference_number,
+            verification_url=input.verification_url,
+        )
+    except ImportError as exc:
+        return RenderInvoicePdfOutput(
+            ok=False,
+            error_code="pdf_renderer_dependency_missing",
+            message=str(exc),
+            payload_hash=token_record.payload_hash,
+            ksef_reference_number=ksef_reference_number,
+            confirmation_token_consumed=token_record.consumed_at is not None,
+            confirmation_token_expired=token_record.expires_at <= now,
+        )
+    except Exception as exc:
+        return RenderInvoicePdfOutput(
+            ok=False,
+            error_code="pdf_render_failed",
+            message=str(exc),
+            payload_hash=token_record.payload_hash,
+            ksef_reference_number=ksef_reference_number,
+            confirmation_token_consumed=token_record.consumed_at is not None,
+            confirmation_token_expired=token_record.expires_at <= now,
+        )
+
+    output_path = _render_output_path(
+        requested_path=input.output_path,
+        output_dir=settings.invoice_preview_output_dir,
+        payload_hash=token_record.payload_hash,
+        ksef_reference_number=ksef_reference_number,
+    )
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_bytes(rendered.pdf_bytes)
+
+    return RenderInvoicePdfOutput(
+        ok=True,
+        message="Invoice PDF rendered locally from prepared XML. No invoice was sent to KSeF.",
+        pdf_path=str(output_path),
+        pdf_content_length=len(rendered.pdf_bytes),
+        payload_hash=token_record.payload_hash,
+        ksef_reference_number=ksef_reference_number,
+        stylesheet=rendered.stylesheet,
+        ksef_touched=False,
+        confirmation_token_consumed=token_record.consumed_at is not None,
+        confirmation_token_expired=token_record.expires_at <= now,
+    )
+
+
 async def ksef_submit_invoice(
     *,
     input: SubmitInvoiceInput,
@@ -303,6 +397,31 @@ def _submission_payload_hash(xml: str) -> str:
         timestamp.text = ""
     canonical = ET.tostring(root, encoding="utf-8")
     return hashlib.sha256(canonical).hexdigest()
+
+
+def _render_output_path(
+    *,
+    requested_path: str | None,
+    output_dir: Path,
+    payload_hash: str,
+    ksef_reference_number: str | None,
+) -> Path:
+    if requested_path:
+        return Path(requested_path)
+    stem = _safe_pdf_stem(ksef_reference_number or payload_hash[:16])
+    return output_dir / f"{stem}.pdf"
+
+
+def _safe_pdf_stem(value: str) -> str:
+    safe = "".join(
+        character if character.isalnum() or character in "-_" else "_"
+        for character in value
+    )
+    return safe.strip("._") or "invoice-preview"
+
+
+def _string_value(value: object) -> str | None:
+    return value if isinstance(value, str) and value else None
 
 
 def _untrusted_upo_xml_block(xml: str) -> str:

@@ -262,6 +262,10 @@ Current implementation status:
   remain future slices.
 - `ksef_submit_invoice` implements token lookup, expiry, production opt-in, durable ledger
   idempotency, token consumption, and the online-session send/UPO gateway behind mocked tests.
+- `ksef_render_invoice_pdf` renders a local KSeF-like portrait PDF from the exact prepared FA(3)
+  XML bound to a confirmation token, writes only to local disk, does not contact KSeF, and does not
+  consume the token. Accepted KSeF numbers can be inferred from the submission ledger, while QR/link
+  generation remains authoritative only in PDFs downloaded from KSeF.
 - KSeF server authentication supports token mode and certificate/XAdES mode behind the same
   `ksef2` gateway boundary. In TEST certificate mode, the gateway can use the SDK-generated test
   certificate when no certificate path is configured. Configured certificate mode currently supports
