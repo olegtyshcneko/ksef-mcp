@@ -2,12 +2,16 @@
 
 ## Unreleased
 
+## 0.1.0 - 2026-06-14
+
 - Fixed the KSeF TEST readiness probe to use the current API minimum `pageSize` of 10 for session
   queries.
 - Verified the live KSeF TEST readiness, guarded TEST submit, invoice readback, and UPO readback
   path with real TEST credentials.
 - Added a local KSeF-like PDF preview renderer and `ksef_render_invoice_pdf` tool that renders from
   token-bound prepared FA(3) XML without contacting KSeF or consuming the confirmation token.
+- Reworked the README into a user-facing setup and deployment guide for local stdio, Claude
+  Desktop, and remote HTTP/OAuth service deployments.
 
 ## 0.0.1 - 2026-06-07
 

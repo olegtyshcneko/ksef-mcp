@@ -1,6 +1,6 @@
 [project]
 name = "ksef-mcp"
-version = "0.0.1"
+version = "0.1.0"
 description = "Single-tenant MCP server for Polish KSeF e-invoice workflows."
 readme = "README.md"
 requires-python = ">=3.12,<3.14"
